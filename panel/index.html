@@ -91,7 +91,7 @@ function fmt(d){try{var x=new Date(d);return x.toLocaleDateString('ru-RU',{day:'
 function call(api,body){
   if(DEMO) return Promise.resolve(window.__demo(api,body));
   var p=Object.assign({api:api,initData:tg?tg.initData:''},body||{});
-  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)})
+  return fetch(API,{method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)})
     .then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'ошибка');return j});
 }
 
@@ -103,7 +103,7 @@ function go(){drawTabs();window.scrollTo(0,0);var f={stats:vStats,mats:vMats,peo
   $('#app').innerHTML='<div class="empty">Загружаю…</div>';f().catch(fail)}
 function fail(e){
   var m=String(e&&e.message||e);
-  $('#app').innerHTML='<div class="err"><h1 style="margin:0 0 8px">Нет доступа</h1><div class="mut">'+(m==='auth'?'Панель открывается только у владельца бота, кнопкой «Панель» в чате с ботом.':esc(m))+'</div>'+(m==='auth'?'':'<p><button class="b" onclick="location.reload()">Обновить</button></p>')+'</div>';
+  $('#app').innerHTML='<div class="err"><h1 style="margin:0 0 8px">Нет доступа</h1><div class="mut">'+(m==='auth'?'Панель открывается только у владельца бота, кнопкой «Панель» в чате с ботом.':esc(m))+'</div>'+(m==='auth'?'':'<p class="mut" style="word-break:break-all">Адрес: '+esc(API.slice(0,46))+'…'+esc(API.slice(-14))+'</p><p><button class="b" onclick="location.reload()">Обновить</button></p>')+'</div>';
 }
 
 function spark(vals,color){
