@@ -95,11 +95,11 @@ function call(api,body){
     .then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'ошибка');return j});
 }
 
-var TABS=[['stats','📊','Обзор'],['mats','📁','Файлы'],['people','👥','Люди'],['cast','📣','Рассылка'],['chan','📈','Канал']];
+var TABS=[['stats','📊','Обзор'],['mats','📁','Файлы'],['people','👥','Люди'],['cast','📣','Рассылка'],['chan','📈','Канал'],['mod','🛡','Модер']];
 function drawTabs(){$('#tabs').innerHTML=TABS.map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'"><i>'+t[1]+'</i>'+t[2]+'</button>'}).join('')}
 $('#tabs').onclick=function(e){var b=e.target.closest('button');if(!b)return;tab=b.dataset.t;go()};
 
-function go(){drawTabs();window.scrollTo(0,0);var f={stats:vStats,mats:vMats,people:vPeople,cast:vCast,chan:vChan}[tab];
+function go(){drawTabs();window.scrollTo(0,0);var f={stats:vStats,mats:vMats,people:vPeople,cast:vCast,chan:vChan,mod:vMod}[tab];
   $('#app').innerHTML='<div class="empty">Загружаю…</div>';f().catch(fail)}
 function fail(e){
   var m=String(e&&e.message||e);
@@ -235,6 +235,29 @@ function vChan(){return call('channel').then(function(r){
    '<div class="card"><div class="t">Подписки</div>'+spark(r.joins,'#2ea66a')+'</div><div class="card"><div class="t">Отписки</div>'+spark(r.leaves,'#e5484d')+'</div><div class="mut" style="padding:8px 4px">'+esc(r.note)+'</div></div>';
 })}
 
+
+/* ---------- МОДЕРАЦИЯ ---------- */
+function vMod(){return call('modGet').then(function(r){
+  function sw(id,on){return '<label class="sw"><input type="checkbox" id="'+id+'" '+(on?'checked':'')+'><i></i></label>'}
+  function rowSw(id,t,d,on){return '<div class="card row"><div><div class="t" style="margin:0">'+t+'</div><div class="mut">'+d+'</div></div><span class="sp"></span>'+sw(id,on)+'</div>'}
+  var st=!r.group?'<div class="card"><div class="t">Группа комментариев не найдена</div><div class="mut">У канала должна быть привязана группа обсуждений, а бот добавлен в неё админом.</div></div>':
+    (r.canDelete===false?'<div class="card"><div class="t" style="color:var(--bad)">Нет права удалять сообщения</div><div class="mut">В группе комментариев: управление → администраторы → бот → включить «Удаление сообщений».</div></div>':'');
+  var h='<h1>Модерация</h1><p class="sub">Комментарии под постами канала</p><div class="wrap">'+st+
+   rowSw('m_on','Модерация','Бот удаляет плохие комментарии',r.on)+
+   rowSw('m_mat','Мат и оскорбления','Встроенный список, обходы с буквами и звёздочками тоже',r.mat)+
+   rowSw('m_links','Ссылки и реклама','Ссылки, пересылки, казино, взаимопиар. Админов не трогает',r.links)+
+   '<div class="card"><label>Бан после нарушений</label><select id="m_ban">'+[[0,'Не банить, только удалять'],[2,'После 2 нарушений'],[3,'После 3 нарушений'],[5,'После 5 нарушений']].map(function(o){return '<option value="'+o[0]+'" '+(Number(r.ban)===o[0]?'selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'+
+   '<label>Свои запрещённые слова через запятую (звёздочка на конце ловит все окончания: скам*)</label><textarea id="m_words" placeholder="например: лошара, скам*, плохой гайд">'+esc(r.words)+'</textarea>'+
+   '<button class="b" id="m_sv" style="width:100%">Сохранить</button></div>'+
+   '<div class="card"><div class="t">Журнал: что удалено и плохие реакции</div>'+
+   (r.log.length?r.log.map(function(x){return '<div class="person" style="display:block"><div class="row"><b>'+esc(x.name)+'</b><span class="sp"></span><span class="mut">'+fmt(x.ts)+'</span></div><div class="mut">'+esc(x.reason)+': '+esc(x.text)+'</div></div>'}).join(''):'<div class="empty" style="padding:12px 0">Пока ничего не удалялось</div>')+
+   '</div><div class="mut" style="padding:8px 4px">Реакции под самим постом канала анонимны, их видно только числом. Реакции под комментариями в группе бот записывает в журнал.</div></div>';
+  $('#app').innerHTML=h;
+  $('#m_sv').onclick=function(){var b=$('#m_sv');b.disabled=true;
+    call('modSave',{on:$('#m_on').checked,mat:$('#m_mat').checked,links:$('#m_links').checked,ban:Number($('#m_ban').value),words:$('#m_words').value})
+     .then(function(){b.disabled=false;toast('Сохранено')}).catch(function(e){b.disabled=false;toast(e.message)})};
+})}
+
 /* автообновление раз в несколько секунд, без сброса прокрутки и введённого текста */
 setInterval(function(){
   if($('#sheet').classList.contains('on')||document.hidden)return;
@@ -259,6 +282,8 @@ window.__demo=function(api,b){
  if(api==='materials')return{ok:true,materials:M};
  if(api==='people')return{ok:true,total:P.length,people:b.magnet?P.filter(function(p){return p.got.indexOf(b.magnet)>=0}):P};
  if(api==='chat')return{ok:true,messages:[{ts:new Date(Date.now()-9e5),dir:'in',text:'монтаж'},{ts:new Date(Date.now()-89e4),dir:'out',text:'Держи МОНТАЖКУ 🎬'},{ts:new Date(Date.now()-3e5),dir:'in',text:'А как установить на Windows?'}]};
+ if(api==='modGet')return{ok:true,on:true,mat:true,links:true,ban:3,words:'лошара, скам*',group:true,canDelete:true,log:[{ts:new Date(),name:'Спамер @spam1',reason:'ссылка',text:'заходи t.me/xxx'},{ts:new Date(Date.now()-36e5),name:'Тест',reason:'мат',text:'***'},{ts:new Date(Date.now()-5e6),name:'Зло',reason:'реакция 👎',text:'комментарий №4'}]};
+ if(api==='modSave')return{ok:true};
  if(api==='channel')return{ok:true,days:D,joins:D.map(function(_,i){return Math.max(0,Math.round(1+Math.sin(i/2)+i/12))}),leaves:D.map(function(_,i){return i%7===0?1:0}),fromBot:21,note:'История ведётся с момента, когда бот подключён. Прошлое Telegram ботам не отдаёт.'};
  return{ok:true,sent:2,total:2,failed:0,subCheck:true,key:'x'};
 };}
